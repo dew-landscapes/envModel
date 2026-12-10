@@ -159,7 +159,21 @@ run_iterative_rf <- function(env_df
 
       }
 
-      tibble::tibble(truth, pred)
+      result <- tibble::tibble(truth, pred)
+
+      if(length(unique(result$truth)) == 2) {
+
+        if(!exists("new_data", inherits = FALSE)) {
+
+          new_data <- train[, env_names]
+
+        }
+
+        result$prob <- predict(rf, newdata = new_data, type = "prob")[, "1"]
+
+      }
+
+      return(result)
 
     }
 
