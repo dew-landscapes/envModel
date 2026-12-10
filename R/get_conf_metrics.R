@@ -1,42 +1,44 @@
 
 
-#' Calculate diagnostics
+#' Calculate metrics
 #'
-#' Takes vectors of truth and predicted cases and returns a range of `yardstick`
-#' metrics.
+#' Returns a range of `yardstick` metrics.
 #'
-#' @param pred_df Dataframe of truth and predicted classes for each case.
-#' @param truth_vec Vector of true classes.
-#' @param pred_vec Vector of predicted classes.
+#' @param pred_df Dataframe of `truth` and `pred`icted classes for each case.
 #'
 #' @return Tibble of metrics.
 #' @export
 #'
 #' @examples
-get_conf_metrics <- function(pred_df
-                             , truth_vec = NULL
-                             , pred_vec = NULL
-                             ) {
+get_conf_metrics <- function(pred_df) {
 
-  tib <- if(isTRUE(!is.null(truth_vec) & !is.null(pred_vec))) {
+  pred_df <- pred_df |>
+    dplyr::mutate(pred = factor(pred, levels = levels(pred_df$truth)))
 
-    tibble::tibble(truth = truth_vec
-                   , pred = pred_vec
-                   )
-
-  } else pred_df
-
-  tib_fac <- tib %>%
-    dplyr::mutate(pred = factor(pred, levels = levels(.$truth)))
-
-  mets <- yardstick::conf_mat(tib_fac
+  mets <- yardstick::conf_mat(pred_df
                               , truth
                               , pred
-                              ) %>%
-    summary() %>%
-    dplyr::select(.metric,.estimate) %>%
+                              ) |>
+    summary() |>
+    dplyr::select(.metric,.estimate) |>
     tidyr::pivot_wider(names_from = ".metric"
                        , values_from = ".estimate"
                        )
+
+  if("prob" %in% names(pred_df) & length(unique(pred_df$truth)) == 2) {
+
+    mets$roc_auc <- yardstick::roc_auc_vec(pred_df$truth
+                                           , estimate = pred_df$prob
+                                           , event_level = "second"
+                                           )
+
+    mets$pr_auc <- yardstick::pr_auc_vec(pred_df$truth
+                                         , estimate = pred_df$prob
+                                         , event_level = "second"
+                                         )
+
+  }
+
+  return(mets)
 
 }
